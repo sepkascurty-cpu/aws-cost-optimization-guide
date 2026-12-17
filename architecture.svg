@@ -1,103 +1,134 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" font-family="Helvetica, Arial, sans-serif">
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L9,3 L0,6 z" fill="#8a8a8a"/>
+      <path d="M0,0 L9,3 L0,6 z" fill="#545b64"/>
     </marker>
     <style>
-      .title { font-size: 26px; font-weight: bold; fill: #232f3e; }
+      .title { font-size: 25px; font-weight: bold; fill: #232f3e; }
+      .sub   { font-size: 13px; fill: #5a6c7d; }
       .phase { font-size: 15px; font-weight: bold; fill: #ffffff; }
-      .box  { fill: #ffffff; stroke: #d5dbdb; stroke-width: 1.5; rx: 8; }
-      .svc  { font-size: 14px; font-weight: bold; fill: #232f3e; }
-      .sub  { font-size: 12px; fill: #5a6c7d; }
-      .lbl  { font-size: 12px; fill: #8a8a8a; font-style: italic; }
-      .aws  { fill: #ff9900; }
+      .box   { fill: #ffffff; stroke: #aab7b8; stroke-width: 1.5; }
+      .svc   { font-size: 14px; font-weight: bold; fill: #232f3e; }
+      .role  { font-size: 11.5px; fill: #5a6c7d; }
+      .lbl   { font-size: 11.5px; fill: #545b64; font-style: italic; }
+      .bar   { font-size: 12px; fill: #232f3e; }
+      .barv  { font-size: 12px; font-weight: bold; fill: #232f3e; }
     </style>
   </defs>
 
-  <rect x="0" y="0" width="1200" height="680" fill="#f7f9fa"/>
-  <text x="40" y="50" class="title">FinOps Cost-Control Architecture</text>
-  <text x="40" y="74" class="sub">Inform → Optimize → Operate · multi-account AWS Organization</text>
+  <rect x="0" y="0" width="1200" height="780" fill="#ffffff"/>
+  <text x="40" y="44" class="title">AWS FinOps Cost-Control Loop</text>
+  <text x="40" y="66" class="sub">Inform → Optimize → Operate · multi-account AWS Organization · guard threshold must be smaller than the leak</text>
 
-  <!-- Phase headers -->
-  <rect x="40" y="100" width="340" height="34" rx="8" fill="#ff9900"/>
-  <text x="210" y="122" class="phase" text-anchor="middle">1 · INFORM (see it)</text>
-  <rect x="430" y="100" width="340" height="34" rx="8" fill="#7aa7c7"/>
-  <text x="600" y="122" class="phase" text-anchor="middle">2 · OPTIMIZE (fix it)</text>
-  <rect x="820" y="100" width="340" height="34" rx="8" fill="#4caf7d"/>
-  <text x="990" y="122" class="phase" text-anchor="middle">3 · OPERATE (prove it)</text>
+  <!-- Phase columns (dashed group boxes, AWS reference style) -->
+  <rect x="40"  y="86" width="350" height="400" fill="none" stroke="#7aa116" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="425" y="86" width="350" height="400" fill="none" stroke="#ff9900" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="810" y="86" width="350" height="400" fill="none" stroke="#8c4fff" stroke-width="1.5" stroke-dasharray="6 4"/>
 
-  <!-- INFORM column -->
+  <rect x="40"  y="86" width="350" height="34" fill="#7aa116"/>
+  <text x="215" y="108" class="phase" text-anchor="middle">1 · INFORM (see it)</text>
+  <rect x="425" y="86" width="350" height="34" fill="#ff9900"/>
+  <text x="600" y="108" class="phase" text-anchor="middle">2 · OPTIMIZE (fix it)</text>
+  <rect x="810" y="86" width="350" height="34" fill="#8c4fff"/>
+  <text x="985" y="108" class="phase" text-anchor="middle">3 · OPERATE (prove it)</text>
+
+  <!-- INFORM -->
   <g>
-    <rect x="40" y="150" width="340" height="86" class="box"/>
-    <circle cx="66" cy="172" r="8" class="aws"/>
-    <text x="82" y="177" class="svc">AWS Organizations</text>
-    <text x="52" y="202" class="sub">Consolidated billing · SCP tag enforcement</text>
-    <text x="52" y="220" class="sub">Owner / Env / Project / CostCenter tags</text>
+    <rect x="60" y="140" width="310" height="72" rx="6" class="box"/>
+    <rect x="60" y="140" width="10" height="72" fill="#7aa116"/>
+    <text x="82" y="166" class="svc">AWS Organizations</text>
+    <text x="82" y="186" class="role">Consolidated billing · SCP tag enforcement</text>
+    <text x="82" y="202" class="role">Owner / Env / Project / CostCenter tags</text>
 
-    <rect x="40" y="250" width="340" height="86" class="box"/>
-    <circle cx="66" cy="272" r="8" class="aws"/>
-    <text x="82" y="277" class="svc">Cost &amp; Usage Report → S3</text>
-    <text x="52" y="302" class="sub">Hourly granularity, Parquet, data lake</text>
-    <text x="52" y="320" class="sub">queried via Athena</text>
+    <rect x="60" y="232" width="310" height="72" rx="6" class="box"/>
+    <rect x="60" y="232" width="10" height="72" fill="#3f8624"/>
+    <text x="82" y="258" class="svc">Cost Explorer + CUR → S3 → Athena</text>
+    <text x="82" y="278" class="role">Daily cost by service / tag / account</text>
+    <text x="82" y="294" class="role">Cost allocation tags enabled in Billing</text>
 
-    <rect x="40" y="350" width="340" height="86" class="box"/>
-    <circle cx="66" cy="372" r="8" class="aws"/>
-    <text x="82" y="377" class="svc">Cost Explorer + Compute Optimizer</text>
-    <text x="52" y="402" class="sub">Daily cost by service · rightsizing findings</text>
-    <text x="52" y="420" class="sub">free — ignoring it is the expensive option</text>
+    <rect x="60" y="324" width="310" height="72" rx="6" class="box"/>
+    <rect x="60" y="324" width="10" height="72" fill="#527fff"/>
+    <text x="82" y="350" class="svc">Compute Optimizer</text>
+    <text x="82" y="370" class="role">Rightsizing recommendations (free)</text>
+    <text x="82" y="386" class="role">Over-provisioned EC2 / EBS / Lambda flags</text>
+
+    <text x="215" y="440" class="lbl" text-anchor="middle">no tags → no attribution → leak has no owner</text>
   </g>
 
-  <!-- OPTIMIZE column -->
+  <!-- OPTIMIZE -->
   <g>
-    <rect x="430" y="150" width="340" height="86" class="box"/>
-    <circle cx="456" cy="172" r="8" class="aws"/>
-    <text x="472" y="177" class="svc">Commit: Savings Plans + Spot</text>
-    <text x="442" y="202" class="sub">Compute SPs cover EC2 · Fargate · Lambda</text>
-    <text x="442" y="220" class="sub">Spot for batch / fault-tolerant workloads</text>
+    <rect x="445" y="140" width="310" height="72" rx="6" class="box"/>
+    <rect x="445" y="140" width="10" height="72" fill="#ff9900"/>
+    <text x="467" y="166" class="svc">Savings Plans / Reserved Instances</text>
+    <text x="467" y="186" class="role">Commit to the steady baseline (up to −72%)</text>
+    <text x="467" y="202" class="role">EC2 · Fargate · Lambda</text>
 
-    <rect x="430" y="250" width="340" height="86" class="box"/>
-    <circle cx="456" cy="272" r="8" class="aws"/>
-    <text x="472" y="277" class="svc">Right-size + Graviton</text>
-    <text x="442" y="302" class="sub">Downsize over-provisioned EC2 / RDS</text>
-    <text x="442" y="320" class="sub">Graviton ≈ 20% better price-performance</text>
+    <rect x="445" y="232" width="310" height="72" rx="6" class="box"/>
+    <rect x="445" y="232" width="10" height="72" fill="#ff9900"/>
+    <text x="467" y="258" class="svc">EC2 Spot + Graviton</text>
+    <text x="467" y="278" class="role">Batch / fault-tolerant work (up to −90%)</text>
+    <text x="467" y="294" class="role">~20% better price-performance on Graviton</text>
 
-    <rect x="430" y="350" width="340" height="86" class="box"/>
-    <circle cx="456" cy="372" r="8" class="aws"/>
-    <text x="472" y="377" class="svc">Storage lifecycle + janitor Lambda</text>
-    <text x="442" y="402" class="sub">S3 Lifecycle → Glacier tiers</text>
-    <text x="442" y="420" class="sub">Lambda deletes unattached EBS / idle ELBs</text>
+    <rect x="445" y="324" width="310" height="72" rx="6" class="box"/>
+    <rect x="445" y="324" width="10" height="72" fill="#3f8624"/>
+    <text x="467" y="350" class="svc">S3 Lifecycle → Glacier</text>
+    <text x="467" y="370" class="role">Standard → Intelligent-Tiering → Deep Archive</text>
+    <text x="467" y="386" class="role">$0.023 → $0.00099 per GB-month</text>
+
+    <text x="600" y="440" class="lbl" text-anchor="middle">pay less for the same work</text>
   </g>
 
-  <!-- OPERATE column -->
+  <!-- OPERATE -->
   <g>
-    <rect x="820" y="150" width="340" height="86" class="box"/>
-    <circle cx="846" cy="172" r="8" class="aws"/>
-    <text x="862" y="177" class="svc">AWS Budgets + Anomaly Detection</text>
-    <text x="832" y="202" class="sub">Alert at 80% actual / 100% forecasted</text>
-    <text x="832" y="220" class="sub">ML-powered spend anomaly alerts</text>
+    <rect x="830" y="140" width="310" height="72" rx="6" class="box"/>
+    <rect x="830" y="140" width="10" height="72" fill="#dd344c"/>
+    <text x="852" y="166" class="svc">finops_guard.py (daily cron / CI)</text>
+    <text x="852" y="186" class="role">Week-over-week anomaly check @ 10%</text>
+    <text x="852" y="202" class="role">Non-zero exit → build fails / alert fires</text>
 
-    <rect x="820" y="250" width="340" height="86" class="box"/>
-    <circle cx="846" cy="272" r="8" class="aws"/>
-    <text x="862" y="277" class="svc">SNS → Slack / PagerDuty</text>
-    <text x="832" y="302" class="sub">finops_guard.py anomaly scan in CI</text>
-    <text x="832" y="320" class="sub">fail the build on unexplained spikes</text>
+    <rect x="830" y="232" width="310" height="72" rx="6" class="box"/>
+    <rect x="830" y="232" width="10" height="72" fill="#8c4fff"/>
+    <text x="852" y="258" class="svc">AWS Budgets + Anomaly Detection</text>
+    <text x="852" y="278" class="role">Alert at 80% of monthly budget</text>
+    <text x="852" y="294" class="role">ML-based spend anomaly alerts → Slack</text>
 
-    <rect x="820" y="350" width="340" height="86" class="box"/>
-    <circle cx="846" cy="372" r="8" class="aws"/>
-    <text x="862" y="377" class="svc">Weekly review · unit economics</text>
-    <text x="832" y="402" class="sub">QuickSight dashboard: $ per order / per user</text>
-    <text x="832" y="420" class="sub">showback reports per team / CostCenter</text>
+    <rect x="830" y="324" width="310" height="72" rx="6" class="box"/>
+    <rect x="830" y="324" width="10" height="72" fill="#527fff"/>
+    <text x="852" y="350" class="svc">Weekly FinOps review</text>
+    <text x="852" y="370" class="role">Unit economics: $ per order / per user</text>
+    <text x="852" y="386" class="role">Showback per team · kill idle dev on weekends</text>
+
+    <text x="985" y="440" class="lbl" text-anchor="middle">catch the next leak in days, not quarters</text>
   </g>
 
   <!-- Flow arrows between phases -->
-  <line x1="380" y1="293" x2="428" y2="293" stroke="#8a8a8a" stroke-width="2" marker-end="url(#arrow)"/>
-  <line x1="770" y1="293" x2="818" y2="293" stroke="#8a8a8a" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="392" y1="286" x2="422" y2="286" stroke="#545b64" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="777" y1="286" x2="807" y2="286" stroke="#545b64" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M 985 486 L 985 512 L 215 512 L 215 489" fill="none" stroke="#545b64" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="600" y="506" class="lbl" text-anchor="middle">findings feed back into tagging &amp; attribution</text>
 
-  <!-- Feedback loop -->
-  <path d="M 990 470 L 990 560 L 210 560 L 210 452" fill="none" stroke="#ff9900" stroke-width="2.5" stroke-dasharray="10,6" marker-end="url(#arrow)"/>
-  <text x="600" y="548" class="lbl" text-anchor="middle">feedback: savings fund the next optimization cycle</text>
+  <!-- Findings chart: mean leaked $ by strategy (simulation) -->
+  <text x="40" y="556" class="svc">Simulation finding — mean $ leaked by a +15% ($18/day) leak before detection (2,000 trials)</text>
 
-  <!-- Bottom strip -->
-  <rect x="40" y="590" width="1120" height="56" rx="8" fill="#232f3e"/>
-  <text x="600" y="624" text-anchor="middle" font-size="14" fill="#ffffff">Guardrail mantra: <tspan font-weight="bold">tag it, commit to the baseline, automate the janitor, review weekly.</tspan></text>
+  <text x="40" y="592" class="bar">Daily guard @ 5%</text>
+  <rect x="300" y="578" width="25" height="18" fill="#3f8624"/>
+  <text x="333" y="592" class="barv">$51 · 2 d</text>
+
+  <text x="40" y="622" class="bar">Daily guard @ 10% (default)</text>
+  <rect x="300" y="608" width="47" height="18" fill="#7aa116"/>
+  <text x="355" y="622" class="barv">$95 · 4 d</text>
+
+  <text x="40" y="652" class="bar">Weekly human review @ 10%</text>
+  <rect x="300" y="638" width="111" height="18" fill="#ff9900"/>
+  <text x="419" y="652" class="barv">$227 · 7 d</text>
+
+  <text x="40" y="682" class="bar">No guard (90-day invoice)</text>
+  <rect x="300" y="668" width="539" height="18" fill="#dd344c"/>
+  <text x="847" y="682" class="barv">$1,098 · 60 d</text>
+
+  <text x="40" y="712" class="bar">Daily guard @ 20% (old default)</text>
+  <rect x="300" y="698" width="802" height="18" fill="#232f3e"/>
+  <text x="1110" y="712" class="barv">$1,634</text>
+
+  <text x="40" y="748" class="lbl">A 20% threshold can never see a +15% leak (99.8% of trials) — the threshold must be smaller than the leak you care about.</text>
 </svg>
