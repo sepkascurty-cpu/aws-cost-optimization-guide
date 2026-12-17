@@ -6,10 +6,19 @@ flags services whose week-over-week spend jumped past a threshold,
 and can create an AWS Budget alert as a guardrail.
 
 Usage:
-    python finops_guard.py --threshold 20 --days 14
+    python finops_guard.py --threshold 10 --days 14
     python finops_guard.py --create-budget --budget-limit 5000
+    python finops_guard.py --simulate        # no AWS account needed
 
-Requires: boto3, AWS credentials with ce:GetCostAndUsage and budgets:*
+The --simulate mode is a Monte Carlo study of the question this repo
+asks: a forgotten resource starts leaking a fixed $/day on top of a
+noisy baseline — how much money escapes before a week-over-week
+anomaly guard with a given threshold notices, and how often does that
+threshold cry wolf on a clean account? It needs no boto3 and no
+credentials, so the numbers in the README are reproducible anywhere.
+
+Requires (live mode only): boto3, AWS credentials with
+ce:GetCostAndUsage and budgets:*
 """
 
 from __future__ import annotations
@@ -30,7 +39,7 @@ class Anomaly:
 
 class CostGuard:
     def __init__(self, profile: str | None = None, region: str = "us-east-1",
-                 threshold_pct: float = 20.0) -> None:
+                 threshold_pct: float = 10.0) -> None:
         import boto3  # lazy: import only when actually used
 
         session = boto3.Session(profile_name=profile) if profile else boto3.Session()
@@ -41,20 +50,39 @@ class CostGuard:
         self.threshold_pct = threshold_pct
 
     def _daily_cost_by_service(self, start: date, end: date) -> dict[str, list[float]]:
-        """Return {service: [daily blended costs]} for the window."""
-        resp = self.ce.get_cost_and_usage(
-            TimePeriod={"Start": start.isoformat(), "End": end.isoformat()},
-            Granularity="DAILY",
-            Metrics=["BlendedCost"],
-            GroupBy=[{"Type": "DIMENSION", "Key": "SERVICE"}],
-        )
+        """Return {service: [daily blended costs]} for the window.
+
+        Two correctness details matter here:
+
+        * Pagination — Cost Explorer returns a NextPageToken when there
+          are many services; ignoring it silently drops the tail.
+        * Zero-fill — a service with no usage on a day is simply absent
+          from that day's Groups. Appending only present days shifts
+          every later value one slot earlier, so "last week vs this
+          week" would compare misaligned days. Each service therefore
+          gets a slot per calendar day, defaulting to 0.0.
+        """
+        n_days = (end - start).days
         series: dict[str, list[float]] = {}
-        for day in resp.get("ResultsByTime", []):
-            for g in day.get("Groups", []):
-                svc = g["Keys"][0]
-                amt = float(g["Metrics"]["BlendedCost"]["Amount"])
-                series.setdefault(svc, []).append(amt)
-        return series
+        token: str | None = None
+        while True:
+            kwargs: dict = {
+                "TimePeriod": {"Start": start.isoformat(), "End": end.isoformat()},
+                "Granularity": "DAILY",
+                "Metrics": ["BlendedCost"],
+                "GroupBy": [{"Type": "DIMENSION", "Key": "SERVICE"}],
+            }
+            if token:
+                kwargs["NextPageToken"] = token
+            resp = self.ce.get_cost_and_usage(**kwargs)
+            for i, day in enumerate(resp.get("ResultsByTime", [])):
+                for g in day.get("Groups", []):
+                    svc = g["Keys"][0]
+                    amt = float(g["Metrics"]["BlendedCost"]["Amount"])
+                    series.setdefault(svc, [0.0] * n_days)[i] = amt
+            token = resp.get("NextPageToken")
+            if not token:
+                return series
 
     def find_anomalies(self, days: int = 14) -> list[Anomaly]:
         """Compare this week vs last week per service; flag big jumps."""
@@ -110,17 +138,105 @@ class CostGuard:
             raise
 
 
+# ---------------------------------------------------------------------------
+# Simulation: how much does a leak cost before the guard notices?
+# ---------------------------------------------------------------------------
+
+def _detect_day(daily: list[float], leak_start: int, threshold_pct: float,
+                check_every: int = 1) -> int | None:
+    """First day >= leak_start where rolling 7d vs prior 7d jumps past
+    the threshold. Checks run every `check_every` days (1 = daily cron,
+    7 = a human doing a weekly review)."""
+    for day in range(leak_start, len(daily)):
+        if (day - leak_start) % check_every:
+            continue
+        this_wk = sum(daily[day - 6:day + 1])
+        last_wk = sum(daily[day - 13:day - 6])
+        if last_wk > 0 and (this_wk - last_wk) / last_wk * 100 >= threshold_pct:
+            return day
+    return None
+
+
+def simulate(trials: int = 2000, seed: int = 42) -> None:
+    """Monte Carlo: baseline $120/day with 3% daily noise; on day 30 a
+    forgotten resource starts leaking $18/day (+15%). For each guard
+    threshold, measure detection delay and leaked dollars; separately,
+    measure false alarms on a clean (leak-free) account."""
+    import random
+    import statistics
+
+    baseline, leak, leak_start, horizon = 120.0, 18.0, 30, 120
+    rng = random.Random(seed)
+
+    def make_series(with_leak: bool) -> list[float]:
+        return [
+            max(0.0, rng.gauss(baseline, baseline * 0.03))
+            + (leak if with_leak and d >= leak_start else 0.0)
+            for d in range(horizon)
+        ]
+
+    print(f"Baseline ${baseline:.0f}/day, noise 3%, leak ${leak:.0f}/day "
+          f"from day {leak_start}, {trials} trials per row\n")
+    print(f"{'strategy':<28}{'median delay':>13}{'mean leaked':>13}"
+          f"{'never caught':>14}")
+    strategies = [
+        ("no guard (90-day invoice)", None, None),
+        ("weekly human review, 10%", 10.0, 7),
+        ("daily guard, 5%", 5.0, 1),
+        ("daily guard, 10%", 10.0, 1),
+        ("daily guard, 15%", 15.0, 1),
+        ("daily guard, 20%", 20.0, 1),
+        ("daily guard, 30%", 30.0, 1),
+    ]
+    for name, threshold, every in strategies:
+        delays, leaked, missed = [], [], 0
+        for _ in range(trials):
+            daily = make_series(with_leak=True)
+            if threshold is None:
+                detect = 90  # someone finally reads the quarterly invoice
+            else:
+                detect = _detect_day(daily, leak_start, threshold, every)
+            if detect is None:
+                missed += 1
+                detect = horizon
+            delays.append(detect - leak_start)
+            leaked.append(leak * (detect - leak_start + 1))
+        print(f"{name:<28}{statistics.median(delays):>11.0f} d"
+              f"{'$' + format(statistics.mean(leaked), ',.0f'):>13}"
+              f"{missed / trials:>13.1%}")
+
+    print("\nFalse alarms on a clean account (no leak), per 30 days:")
+    for threshold in (5.0, 10.0, 15.0, 20.0):
+        alarms = 0
+        for _ in range(trials):
+            daily = make_series(with_leak=False)
+            # count distinct alarm days after the 14-day warm-up
+            alarms += sum(
+                1 for day in range(14, horizon)
+                if (sum(daily[day - 6:day + 1]) - sum(daily[day - 13:day - 6]))
+                / sum(daily[day - 13:day - 6]) * 100 >= threshold
+            )
+        per_month = alarms / trials / (horizon - 14) * 30
+        print(f"  threshold {threshold:>4.0f}%: {per_month:.2f} alarm-days/month")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="AWS cost anomaly guard")
     p.add_argument("--profile", default=None, help="AWS CLI profile name")
-    p.add_argument("--threshold", type=float, default=20.0,
+    p.add_argument("--threshold", type=float, default=10.0,
                    help="WoW increase %% that counts as an anomaly")
     p.add_argument("--days", type=int, default=14, help="lookback window (even number)")
     p.add_argument("--create-budget", action="store_true",
                    help="create a monthly guardrail budget")
     p.add_argument("--budget-limit", type=float, default=5000.0)
     p.add_argument("--budget-name", default="monthly-guardrail")
+    p.add_argument("--simulate", action="store_true",
+                   help="run the leak-detection Monte Carlo (no AWS needed)")
     args = p.parse_args(argv)
+
+    if args.simulate:
+        simulate()
+        return 0
 
     guard = CostGuard(profile=args.profile, threshold_pct=args.threshold)
     anomalies = guard.find_anomalies(days=args.days)
